@@ -6,6 +6,7 @@ import { usePathname, useRouter } from 'next/navigation'
 
 const NAV = [
   { href: '/studio/admin/studios', label: 'Studios', icon: '🏠' },
+  { href: '/studio/admin/health',  label: 'Health',  icon: '🩺' },
   { href: '/studio/admin/users',   label: 'Users',   icon: '👥' },
   { href: '/studio/admin/pricing', label: 'Pricing',  icon: '💰' },
   { href: '/studio/admin/coupons', label: 'Coupons',  icon: '🎟️' },

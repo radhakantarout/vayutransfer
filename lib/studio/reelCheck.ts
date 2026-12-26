@@ -1,5 +1,5 @@
 import { LambdaClient, InvokeCommand } from '@aws-sdk/client-lambda'
-import { studioUpdateItem, TABLES } from '@/lib/studio/dynamodb'
+import { studioQueryByIndex, studioUpdateItem, TABLES } from '@/lib/studio/dynamodb'
 import { checkReelClipStatuses } from '@/lib/studio/videoProviders'
 import { refundReelCredits, refundAiSearchCredits } from '@/lib/studio/billing'
 import { REEL_ASPECT_RATIO_DIMENSIONS } from '@/constants/videoProviders'
@@ -8,6 +8,22 @@ import type { StudioJob, StudioReel } from '@/types/studio'
 const lambda = new LambdaClient({ region: process.env.AWS_REGION ?? 'ap-south-1' })
 
 export type ReelCheckOutcome = 'advanced' | 'failed' | 'still-generating' | 'skipped'
+
+// The one query for "every AI_REEL job currently in flight" — shared by
+// cron/reel-check's own sweep and the platform health page
+// (lib/studio/health.ts#getStuckReelJobs), so there is exactly one place
+// that defines what "in-flight" means. Extracted 2026-12-26 after the health
+// page's first draft independently re-implemented this same query — a GSI
+// name or filter-semantics change would otherwise need updating in two
+// places, with no compiler error if one was missed.
+export async function getInFlightAiReelJobs(): Promise<StudioJob[]> {
+  return studioQueryByIndex<StudioJob>(
+    TABLES.jobs, 'jobType-status-index',
+    'jobType = :t AND #s = :s',
+    { ':t': 'AI_REEL', ':s': 'PROCESSING' },
+    { '#s': 'status' }
+  )
+}
 
 async function failAndRefund(job: StudioJob, reel: StudioReel, message: string) {
   const now = new Date().toISOString()

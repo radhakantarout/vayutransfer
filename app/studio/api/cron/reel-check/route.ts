@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { studioQueryByIndex, studioGetItem, TABLES } from '@/lib/studio/dynamodb'
-import { checkAndAdvanceReelJob } from '@/lib/studio/reelCheck'
-import type { StudioJob, StudioReel } from '@/types/studio'
+import { studioGetItem, TABLES } from '@/lib/studio/dynamodb'
+import { checkAndAdvanceReelJob, getInFlightAiReelJobs } from '@/lib/studio/reelCheck'
+import type { StudioReel } from '@/types/studio'
 
 // Part of the async reelgen redesign (see reelgen-async-redesign-plan-2026-09
 // in memory) — this is the periodic "advance in-flight reels" check that
@@ -36,12 +36,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ success: false, error: 'FORBIDDEN' }, { status: 403 })
   }
 
-  const jobs = await studioQueryByIndex<StudioJob>(
-    TABLES.jobs, 'jobType-status-index',
-    'jobType = :t AND #s = :s',
-    { ':t': 'AI_REEL', ':s': 'PROCESSING' },
-    { '#s': 'status' }
-  )
+  const jobs = await getInFlightAiReelJobs()
 
   let advanced = 0, failedCount = 0, stillGenerating = 0, skipped = 0
 
